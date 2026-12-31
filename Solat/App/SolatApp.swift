@@ -10,7 +10,7 @@ struct SolatApp: App {
                 task.setTaskCompleted(success: false)
                 return
             }
-            handleAppRefresh(refreshTask)
+            Self.handleAppRefresh(refreshTask)
         }
     }
 
