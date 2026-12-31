@@ -12,7 +12,7 @@ enum PlaceCategory: String, CaseIterable, Identifiable {
     var queries: [String] {
         switch self {
         case .mosque: return ["surau", "masjid", "musolla"]
-        case .petrol: return ["stesen minyak", "petrol station"]
+        case .petrol: return ["stesen minyak", "petrol station", "petrol", "gas station"]
         }
     }
 
