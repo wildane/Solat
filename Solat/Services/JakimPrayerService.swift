@@ -21,30 +21,53 @@ final class JakimPrayerService {
     }
 
     func schedule(for date: Date, zone: JakimZone, timeZone: TimeZone, latitude: Double, longitude: Double) async -> PrayerScheduleResult {
-        let cacheKey = "jakim_timetable_\(zone.code)"
+        let cacheKey = monthCacheKey(zone: zone.code, date: date, timeZone: timeZone)
         if let cached = defaults.data(forKey: cacheKey),
            let times = try? JakimTimetableParser.prayerTimes(for: date, zone: zone.code, data: cached, timeZone: timeZone) {
-            // Refresh in background-like manner by trying network next time; this cached value is valid.
-            if isCacheFresh(for: cacheKey, date: date, timeZone: timeZone) {
-                return PrayerScheduleResult(times: times, zone: zone, source: "Jadual JAKIM (\(zone.code))")
-            }
+            return PrayerScheduleResult(times: times, zone: zone, source: "Jadual JAKIM (\(zone.code))")
         }
 
         if let data = await fetchMonthData(zone: zone.code, date: date, timeZone: timeZone) {
             defaults.set(data, forKey: cacheKey)
-            defaults.set(cacheStamp(for: date, timeZone: timeZone), forKey: cacheKey + "_stamp")
             if let times = try? JakimTimetableParser.prayerTimes(for: date, zone: zone.code, data: data, timeZone: timeZone) {
                 return PrayerScheduleResult(times: times, zone: zone, source: "Jadual JAKIM (\(zone.code))")
             }
         }
 
-        if let cached = defaults.data(forKey: cacheKey),
+        // Backward-compatible lookup for old cache key.
+        let oldKey = "jakim_timetable_\(zone.code)"
+        if let cached = defaults.data(forKey: oldKey),
            let times = try? JakimTimetableParser.prayerTimes(for: date, zone: zone.code, data: cached, timeZone: timeZone) {
             return PrayerScheduleResult(times: times, zone: zone, source: "Jadual JAKIM (\(zone.code), cache)")
         }
 
         let fallback = calculator.calculate(date: date, latitude: latitude, longitude: longitude, timeZone: timeZone)
         return PrayerScheduleResult(times: fallback, zone: zone, source: "Anggaran (kiraan)")
+    }
+
+    func timesForDate(_ date: Date, zone: JakimZone, timeZone: TimeZone, latitude: Double, longitude: Double) -> PrayerTimes {
+        let cacheKey = monthCacheKey(zone: zone.code, date: date, timeZone: timeZone)
+        if let cached = defaults.data(forKey: cacheKey),
+           let times = try? JakimTimetableParser.prayerTimes(for: date, zone: zone.code, data: cached, timeZone: timeZone) {
+            return times
+        }
+        let oldKey = "jakim_timetable_\(zone.code)"
+        if let cached = defaults.data(forKey: oldKey),
+           let times = try? JakimTimetableParser.prayerTimes(for: date, zone: zone.code, data: cached, timeZone: timeZone) {
+            return times
+        }
+        return calculator.calculate(date: date, latitude: latitude, longitude: longitude, timeZone: timeZone)
+    }
+
+    func prefetchMonthIfNeeded(zone: JakimZone, date: Date, timeZone: TimeZone) async {
+        let cacheKey = monthCacheKey(zone: zone.code, date: date, timeZone: timeZone)
+        if let cached = defaults.data(forKey: cacheKey),
+           (try? JakimTimetableParser.parse(data: cached))?.isEmpty == false {
+            return
+        }
+        if let data = await fetchMonthData(zone: zone.code, date: date, timeZone: timeZone) {
+            defaults.set(data, forKey: cacheKey)
+        }
     }
 
     private func fetchMonthData(zone: String, date: Date, timeZone: TimeZone) async -> Data? {
@@ -73,15 +96,16 @@ final class JakimPrayerService {
         }
     }
 
-    private func isCacheFresh(for key: String, date: Date, timeZone: TimeZone) -> Bool {
-        guard let stamp = defaults.string(forKey: key + "_stamp") else { return false }
-        return stamp == cacheStamp(for: date, timeZone: timeZone)
+    private func monthCacheKey(zone: String, date: Date, timeZone: TimeZone) -> String {
+        "jakim_timetable_\(zone)_\(cacheStamp(for: date, timeZone: timeZone))"
     }
 
     private func cacheStamp(for date: Date, timeZone: TimeZone) -> String {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
         let comps = calendar.dateComponents([.year, .month], from: date)
-        return "\(comps.year ?? 0)-\(comps.month ?? 0)"
+        let year = comps.year ?? 0
+        let month = String(format: "%02d", comps.month ?? 0)
+        return "\(year)-\(month)"
     }
 }

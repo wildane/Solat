@@ -6,6 +6,7 @@ import UserNotifications
 struct ContentView: View {
     @StateObject private var locationManager = LocationManager()
     @State private var now = Date()
+    @State private var lastScheduleDay = 0
     @State private var useDefaultLocation = false
     @State private var schedule: PrayerScheduleResult?
     @State private var isLoadingSchedule = false
@@ -117,7 +118,17 @@ struct ContentView: View {
                 }
             }
             .onReceive(timer) { value in
-                now = value
+                let day = Calendar(identifier: .gregorian).component(.day, from: value)
+                if lastScheduleDay == 0 {
+                    lastScheduleDay = day
+                    now = value
+                } else if day != lastScheduleDay {
+                    lastScheduleDay = day
+                    now = value
+                    Task { await loadSchedule() }
+                } else {
+                    now = value
+                }
             }
             .onChange(of: locationManager.location?.coordinate.latitude) { _, _ in
                 Task { await loadSchedule() }
@@ -240,7 +251,29 @@ struct ContentView: View {
     private func updateNotifications() async {
         let status = await NotificationManager.shared.authorizationStatus()
         await MainActor.run { notificationStatus = status }
-        await NotificationManager.shared.scheduleNotifications(times: times, timeZone: timeZone, enabled: notificationsEnabled)
+        guard notificationsEnabled else {
+            await NotificationManager.shared.cancelAll()
+            return
+        }
+        let zone = activeZone
+        let tz = timeZone
+        let lat = latitude
+        let lon = longitude
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = tz
+        let today = cal.startOfDay(for: now)
+        var days: [PrayerNotificationEntry] = []
+        for offset in 0..<6 {
+            guard let dayDate = cal.date(byAdding: .day, value: offset, to: today) else { continue }
+            let result = await service.schedule(for: dayDate, zone: zone, timeZone: tz, latitude: lat, longitude: lon)
+            let formatter = DateFormatter()
+            formatter.calendar = cal
+            formatter.locale = Locale(identifier: "en_US_POSIX")
+            formatter.timeZone = tz
+            formatter.dateFormat = "yyyy-MM-dd"
+            days.append(PrayerNotificationEntry(dateKey: formatter.string(from: dayDate), times: result.times))
+        }
+        await NotificationManager.shared.scheduleNotifications(days: days, timeZone: tz, enabled: notificationsEnabled)
     }
 
     private func prepareNotificationsOnLaunch() async {
