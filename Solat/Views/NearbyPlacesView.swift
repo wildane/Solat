@@ -46,6 +46,15 @@ struct NearbyPlacesView: View {
         locationManager.location
     }
 
+    private var gpsAccuracyText: String {
+        guard let accuracy = locationManager.location?.horizontalAccuracy,
+              accuracy > 0,
+              accuracy <= 50 else {
+            return "GPS belum tepat"
+        }
+        return "GPS tepat ±\(Int(accuracy.rounded())) m"
+    }
+
     var body: some View {
         List {
             if userLocation == nil {
@@ -65,6 +74,9 @@ struct NearbyPlacesView: View {
                         }
                     }
                     .pickerStyle(.segmented)
+                    Text(gpsAccuracyText)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
                 }
 
                 if isLoading {
