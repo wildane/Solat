@@ -16,9 +16,6 @@ enum PlaceCategory: String, CaseIterable, Identifiable {
         }
     }
 
-    var usesPlaceOfWorshipFilter: Bool {
-        self == .mosque
-    }
 }
 
 struct NearbyPlace: Identifiable {
@@ -185,12 +182,6 @@ struct NearbyPlacesView: View {
             candidates += await search(query: query, near: userLocation, filter: nil)
         }
 
-        if selectedCategory.usesPlaceOfWorshipFilter {
-            let poiFilter = MKPointOfInterestFilter(including: [.placeOfWorship])
-            for query in selectedCategory.queries {
-                candidates += await search(query: query, near: userLocation, filter: poiFilter)
-            }
-        }
 
         let filtered = NearbyPlaceFilter.filteredPlaces(
             candidates: candidates,
