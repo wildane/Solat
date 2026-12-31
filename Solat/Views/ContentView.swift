@@ -1,3 +1,4 @@
+import Combine
 import CoreLocation
 import SwiftUI
 
@@ -44,13 +45,13 @@ struct ContentView: View {
         return locationManager.placeName ?? "Finding your location..."
     }
 
-    private var prayerRows: [(PrayerName, Date)] {
+    private var prayerRows: [PrayerRow] {
         [
-            (.fajr, times.fajr),
-            (.dhuhr, times.dhuhr),
-            (.asr, times.asr),
-            (.maghrib, times.maghrib),
-            (.isha, times.isha)
+            PrayerRow(name: .fajr, time: times.fajr),
+            PrayerRow(name: .dhuhr, time: times.dhuhr),
+            PrayerRow(name: .asr, time: times.asr),
+            PrayerRow(name: .maghrib, time: times.maghrib),
+            PrayerRow(name: .isha, time: times.isha)
         ]
     }
 
@@ -110,17 +111,17 @@ struct ContentView: View {
 
     private var prayerList: some View {
         VStack(spacing: 8) {
-            ForEach(prayerRows, id: \.0.rawValue) { row in
+            ForEach(prayerRows) { row in
                 HStack {
-                    Text(row.0.displayName)
-                        .font(.body.weight(row.0 == next.0 ? .semibold : .regular))
+                    Text(row.name.displayName)
+                        .font(.body.weight(row.name == next.0 ? .semibold : .regular))
                     Spacer()
-                    Text(row.1, style: .time)
+                    Text(row.time, style: .time)
                         .monospacedDigit()
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 10)
-                .background(row.0 == next.0 ? Color.accentColor.opacity(0.15) : Color.clear, in: RoundedRectangle(cornerRadius: 10))
+                .background(row.name == next.0 ? Color.accentColor.opacity(0.15) : Color.clear, in: RoundedRectangle(cornerRadius: 10))
             }
         }
     }
@@ -137,6 +138,13 @@ struct ContentView: View {
         .frame(maxWidth: .infinity)
         .background(.quaternary, in: RoundedRectangle(cornerRadius: 12))
     }
+}
+
+private struct PrayerRow: Identifiable {
+    let name: PrayerName
+    let time: Date
+
+    var id: String { name.rawValue }
 }
 
 #Preview {
