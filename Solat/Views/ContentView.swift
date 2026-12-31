@@ -1,6 +1,7 @@
 import Combine
 import CoreLocation
 import SwiftUI
+import UserNotifications
 
 struct ContentView: View {
     @StateObject private var locationManager = LocationManager()
@@ -10,6 +11,8 @@ struct ContentView: View {
     @State private var isLoadingSchedule = false
     @State private var showZonePicker = false
     @AppStorage("solat_selected_zone_code") private var selectedZoneCode: String = ""
+    @AppStorage("solat_notifications_enabled") private var notificationsEnabled: Bool = false
+    @State private var notificationStatus: UNAuthorizationStatus = .notDetermined
 
     private let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
     private let service = JakimPrayerService()
@@ -98,6 +101,7 @@ struct ContentView: View {
                         errorCard(message: message)
                     }
                     prayerList
+                    notificationRow
                     countdownCard
                 }
                 .padding()
@@ -107,7 +111,10 @@ struct ContentView: View {
                 if !useDefaultLocation {
                     locationManager.request()
                 }
-                Task { await loadSchedule() }
+                Task {
+                    await loadSchedule()
+                    await prepareNotificationsOnLaunch()
+                }
             }
             .onReceive(timer) { value in
                 now = value
@@ -123,6 +130,24 @@ struct ContentView: View {
             }
             .onChange(of: selectedZoneCode) { _, _ in
                 Task { await loadSchedule() }
+            }
+            .onChange(of: notificationsEnabled) { _, newValue in
+                Task {
+                    if newValue {
+                        let status = await NotificationManager.shared.authorizationStatus()
+                        if status == .notDetermined {
+                            let granted = await NotificationManager.shared.requestPermission()
+                            if !granted {
+                                await MainActor.run { notificationsEnabled = false }
+                                return
+                            }
+                        } else if status == .denied {
+                            await MainActor.run { notificationsEnabled = false }
+                            return
+                        }
+                    }
+                    await updateNotifications()
+                }
             }
             .sheet(isPresented: $showZonePicker) {
                 ZonePickerView(selectedZoneCode: $selectedZoneCode)
@@ -209,6 +234,47 @@ struct ContentView: View {
             self.schedule = result
             self.isLoadingSchedule = false
         }
+        await updateNotifications()
+    }
+
+    private func updateNotifications() async {
+        let status = await NotificationManager.shared.authorizationStatus()
+        await MainActor.run { notificationStatus = status }
+        await NotificationManager.shared.scheduleNotifications(times: times, timeZone: timeZone, enabled: notificationsEnabled)
+    }
+
+    private func prepareNotificationsOnLaunch() async {
+        let status = await NotificationManager.shared.authorizationStatus()
+        await MainActor.run { notificationStatus = status }
+        if status == .notDetermined {
+            let didRequest = UserDefaults.standard.bool(forKey: "solat_did_request_notif")
+            if !didRequest {
+                UserDefaults.standard.set(true, forKey: "solat_did_request_notif")
+                let granted = await NotificationManager.shared.requestPermission()
+                let newStatus = await NotificationManager.shared.authorizationStatus()
+                await MainActor.run { notificationStatus = newStatus }
+                if granted {
+                    await MainActor.run { notificationsEnabled = true }
+                }
+            }
+        }
+        if notificationsEnabled {
+            await updateNotifications()
+        }
+    }
+
+    private var notificationRow: some View {
+        HStack {
+            Toggle("Peringatan solat", isOn: $notificationsEnabled)
+            if notificationStatus == .denied {
+                Text("Off in Settings")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .background(.quaternary, in: RoundedRectangle(cornerRadius: 12))
     }
 }
 
