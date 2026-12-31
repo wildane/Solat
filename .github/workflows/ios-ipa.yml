@@ -1,0 +1,55 @@
+name: Solat iOS IPA
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-unsigned-ipa:
+    name: Build unsigned IPA
+    runs-on: macos-15-intel
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: |
+          xcodebuild -version
+          swift --version
+
+      - name: Build unsigned .app
+        run: |
+          xcodebuild \
+            -project Solat.xcodeproj \
+            -scheme Solat \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Create unsigned IPA
+        run: |
+          APP_PATH="build/Build/Products/Release-iphoneos/Solat.app"
+          if [ ! -d "$APP_PATH" ]; then
+            echo "App not found at $APP_PATH"
+            ls -la build/Build/Products/Release-iphoneos/ || true
+            exit 1
+          fi
+
+          rm -rf Payload Solat-unsigned.ipa
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/
+          zip -qry Solat-unsigned.ipa Payload
+          ls -lh Solat-unsigned.ipa
+
+      - name: Upload unsigned IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Solat-unsigned-ipa
+          path: Solat-unsigned.ipa
+          if-no-files-found: error

@@ -1,0 +1,20 @@
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# SwiftPM
+SolatCore/.build/
+
+# Xcode user data / build
+DerivedData/
+build/
+*.pbxuser
+*.mode1v3
+*.mode2v3
+*.perspectivev3
+xcuserdata/
+*.xccheckout
+*.moved-aside
+*.xcuserstate
+*.xcscmblueprint

@@ -1,0 +1,144 @@
+import CoreLocation
+import SwiftUI
+
+struct ContentView: View {
+    @StateObject private var locationManager = LocationManager()
+    @State private var now = Date()
+    @State private var useDefaultLocation = false
+
+    private let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
+    private let calculator = PrayerTimeCalculator(method: .jakim)
+
+    private let defaultLatitude = 3.1390
+    private let defaultLongitude = 101.6869
+
+    private var latitude: Double {
+        if useDefaultLocation { return defaultLatitude }
+        return locationManager.location?.coordinate.latitude ?? defaultLatitude
+    }
+
+    private var longitude: Double {
+        if useDefaultLocation { return defaultLongitude }
+        return locationManager.location?.coordinate.longitude ?? defaultLongitude
+    }
+
+    private var timeZone: TimeZone {
+        if useDefaultLocation {
+            return TimeZone(identifier: "Asia/Kuala_Lumpur") ?? .current
+        }
+        return .current
+    }
+
+    private var times: PrayerTimes {
+        calculator.calculate(date: now, latitude: latitude, longitude: longitude, timeZone: timeZone)
+    }
+
+    private var next: (PrayerName, Date) {
+        calculator.nextPrayer(from: now, times: times, latitude: latitude, longitude: longitude, timeZone: timeZone)
+    }
+
+    private var locationText: String {
+        if useDefaultLocation {
+            return "Kuala Lumpur (default)"
+        }
+        return locationManager.placeName ?? "Finding your location..."
+    }
+
+    private var prayerRows: [(PrayerName, Date)] {
+        [
+            (.fajr, times.fajr),
+            (.dhuhr, times.dhuhr),
+            (.asr, times.asr),
+            (.maghrib, times.maghrib),
+            (.isha, times.isha)
+        ]
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 16) {
+                    header
+                    if let message = locationManager.errorMessage, !useDefaultLocation {
+                        errorCard(message: message)
+                    }
+                    prayerList
+                    countdownCard
+                }
+                .padding()
+            }
+            .navigationTitle("Solat")
+            .onAppear {
+                if !useDefaultLocation {
+                    locationManager.request()
+                }
+            }
+            .onReceive(timer) { value in
+                now = value
+            }
+        }
+    }
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(now, format: .dateTime.day().month(.wide).year())
+                .font(.title2.weight(.semibold))
+            Text(locationText)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func errorCard(message: String) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(message)
+                .font(.footnote)
+            HStack {
+                Button("Try Again") {
+                    locationManager.request()
+                }
+                Button("Use Kuala Lumpur") {
+                    useDefaultLocation = true
+                }
+            }
+            .buttonStyle(.bordered)
+        }
+        .padding()
+        .background(.quaternary, in: RoundedRectangle(cornerRadius: 12))
+    }
+
+    private var prayerList: some View {
+        VStack(spacing: 8) {
+            ForEach(prayerRows, id: \.0.rawValue) { row in
+                HStack {
+                    Text(row.0.displayName)
+                        .font(.body.weight(row.0 == next.0 ? .semibold : .regular))
+                    Spacer()
+                    Text(row.1, style: .time)
+                        .monospacedDigit()
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 10)
+                .background(row.0 == next.0 ? Color.accentColor.opacity(0.15) : Color.clear, in: RoundedRectangle(cornerRadius: 10))
+            }
+        }
+    }
+
+    private var countdownCard: some View {
+        VStack(spacing: 4) {
+            Text("Next: \(next.0.displayName)")
+                .font(.headline)
+            Text(timerInterval: now...next.1, countsDown: true)
+                .monospacedDigit()
+                .font(.title3)
+        }
+        .padding()
+        .frame(maxWidth: .infinity)
+        .background(.quaternary, in: RoundedRectangle(cornerRadius: 12))
+    }
+}
+
+#Preview {
+    ContentView()
+}
