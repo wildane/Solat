@@ -8,6 +8,8 @@ struct ContentView: View {
     @State private var useDefaultLocation = false
     @State private var schedule: PrayerScheduleResult?
     @State private var isLoadingSchedule = false
+    @State private var showZonePicker = false
+    @AppStorage("solat_selected_zone_code") private var selectedZoneCode: String = ""
 
     private let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
     private let service = JakimPrayerService()
@@ -17,11 +19,13 @@ struct ContentView: View {
     private let defaultLongitude = 101.6869
 
     private var latitude: Double {
+        if let zone = selectedZone { return zone.latitude }
         if useDefaultLocation { return defaultLatitude }
         return locationManager.location?.coordinate.latitude ?? defaultLatitude
     }
 
     private var longitude: Double {
+        if let zone = selectedZone { return zone.longitude }
         if useDefaultLocation { return defaultLongitude }
         return locationManager.location?.coordinate.longitude ?? defaultLongitude
     }
@@ -30,7 +34,12 @@ struct ContentView: View {
         TimeZone(identifier: "Asia/Kuala_Lumpur") ?? .current
     }
 
+    private var selectedZone: JakimZone? {
+        JakimZoneResolver.zones.first { $0.code == selectedZoneCode }
+    }
+
     private var activeZone: JakimZone {
+        if let zone = selectedZone { return zone }
         if useDefaultLocation {
             return JakimZoneResolver.defaultZone
         }
@@ -54,6 +63,9 @@ struct ContentView: View {
     }
 
     private var locationText: String {
+        if let zone = selectedZone {
+            return "\(zone.code) \(zone.name)"
+        }
         if useDefaultLocation {
             return "Kuala Lumpur (default)"
         }
@@ -109,6 +121,12 @@ struct ContentView: View {
             .onChange(of: useDefaultLocation) { _, _ in
                 Task { await loadSchedule() }
             }
+            .onChange(of: selectedZoneCode) { _, _ in
+                Task { await loadSchedule() }
+            }
+            .sheet(isPresented: $showZonePicker) {
+                ZonePickerView(selectedZoneCode: $selectedZoneCode)
+            }
         }
     }
 
@@ -116,9 +134,17 @@ struct ContentView: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(now, format: .dateTime.day().month(.wide).year())
                 .font(.title2.weight(.semibold))
-            Text(locationText)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
+            HStack {
+                Text(locationText)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Button("Tukar Zon") {
+                    showZonePicker = true
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+            }
             Text(sourceText)
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -182,6 +208,61 @@ struct ContentView: View {
         await MainActor.run {
             self.schedule = result
             self.isLoadingSchedule = false
+        }
+    }
+}
+
+private struct ZonePickerView: View {
+    @Binding var selectedZoneCode: String
+    @Environment(\.dismiss) private var dismiss
+    @State private var searchText = ""
+
+    private var filteredZones: [JakimZone] {
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !query.isEmpty else { return JakimZoneResolver.zones }
+        return JakimZoneResolver.zones.filter { zone in
+            zone.code.lowercased().contains(query) || zone.name.lowercased().contains(query)
+        }
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    Button("Guna lokasi GPS") {
+                        selectedZoneCode = ""
+                        dismiss()
+                    }
+                }
+                Section("Zon JAKIM") {
+                    ForEach(filteredZones, id: \.code) { zone in
+                        Button {
+                            selectedZoneCode = zone.code
+                            dismiss()
+                        } label: {
+                            HStack {
+                                Text(zone.code)
+                                    .font(.headline)
+                                Text(zone.name)
+                                    .font(.footnote)
+                                    .foregroundStyle(.secondary)
+                                Spacer()
+                                if selectedZoneCode == zone.code {
+                                    Image(systemName: "checkmark")
+                                        .foregroundStyle(.tint)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            .searchable(text: $searchText, prompt: "Cari kod atau nama zon")
+            .navigationTitle("Pilih Zon")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Tutup") { dismiss() }
+                }
+            }
         }
     }
 }
