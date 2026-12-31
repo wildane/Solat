@@ -3,6 +3,20 @@ import MapKit
 import SwiftUI
 import UIKit
 
+enum PlaceCategory: String, CaseIterable, Identifiable {
+    case mosque = "Masjid & Surau"
+    case petrol = "Stesen Minyak"
+
+    var id: String { rawValue }
+
+    var queries: [String] {
+        switch self {
+        case .mosque: return ["masjid", "surau"]
+        case .petrol: return ["stesen minyak", "petrol station"]
+        }
+    }
+}
+
 struct NearbyPlace: Identifiable {
     let id = UUID()
     let name: String
@@ -11,13 +25,21 @@ struct NearbyPlace: Identifiable {
     let distanceMeters: Double
 }
 
-struct NearbyMosqueView: View {
+struct NearbyPlacesView: View {
     @ObservedObject var locationManager: LocationManager
+    let initialCategory: PlaceCategory
 
+    @State private var selectedCategory: PlaceCategory
     @State private var places: [NearbyPlace] = []
     @State private var isLoading = false
     @State private var searchMessage: String?
     @State private var selectedPlace: NearbyPlace?
+
+    init(locationManager: LocationManager, initialCategory: PlaceCategory = .mosque) {
+        self.locationManager = locationManager
+        self.initialCategory = initialCategory
+        _selectedCategory = State(initialValue: initialCategory)
+    }
 
     private var userLocation: CLLocation? {
         locationManager.location
@@ -27,7 +49,7 @@ struct NearbyMosqueView: View {
         List {
             if userLocation == nil {
                 Section {
-                    Text("Lokasi belum ada. Hidupkan lokasi untuk cari masjid dan surau terdekat.")
+                    Text("Lokasi belum ada. Hidupkan lokasi untuk cari tempat berdekatan.")
                         .font(.footnote)
                     Button("Cuba Lagi") {
                         locationManager.request()
@@ -35,11 +57,20 @@ struct NearbyMosqueView: View {
                     }
                 }
             } else {
+                Section {
+                    Picker("Kategori", selection: $selectedCategory) {
+                        ForEach(PlaceCategory.allCases) { category in
+                            Text(category.rawValue).tag(category)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                }
+
                 if isLoading {
                     Section {
                         HStack {
                             ProgressView()
-                            Text("Mencari masjid dan surau terdekat...")
+                            Text("Mencari \(selectedCategory.rawValue.lowercased()) berdekatan...")
                                 .font(.footnote)
                         }
                     }
@@ -87,7 +118,7 @@ struct NearbyMosqueView: View {
                 }
             }
         }
-        .navigationTitle("Masjid & Surau")
+        .navigationTitle(selectedCategory.rawValue)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button("Cari") {
@@ -108,6 +139,11 @@ struct NearbyMosqueView: View {
             if places.isEmpty {
                 Task { await searchNearby() }
             }
+        }
+        .onChange(of: selectedCategory) { _, _ in
+            places = []
+            searchMessage = nil
+            Task { await searchNearby() }
         }
         .confirmationDialog("Buka navigasi", isPresented: Binding(
             get: { selectedPlace != nil },
@@ -140,9 +176,11 @@ struct NearbyMosqueView: View {
         searchMessage = nil
         defer { isLoading = false }
 
-        async let masjidResults = search(query: "masjid", near: userLocation)
-        async let surauResults = search(query: "surau", near: userLocation)
-        let merged = await (masjidResults + surauResults)
+        var merged: [NearbyPlace] = []
+        for query in selectedCategory.queries {
+            let results = await search(query: query, near: userLocation)
+            merged.append(contentsOf: results)
+        }
 
         var seen: Set<String> = []
         var unique: [NearbyPlace] = []
@@ -155,7 +193,7 @@ struct NearbyMosqueView: View {
 
         places = Array(unique.prefix(20))
         if places.isEmpty {
-            searchMessage = "Tiada masjid atau surau ditemui berdekatan."
+            searchMessage = "Tiada \(selectedCategory.rawValue.lowercased()) ditemui berdekatan."
         }
     }
 

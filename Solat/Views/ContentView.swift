@@ -103,9 +103,16 @@ struct ContentView: View {
                     }
                     prayerList
                     NavigationLink {
-                        NearbyMosqueView(locationManager: locationManager)
+                        NearbyPlacesView(locationManager: locationManager, initialCategory: .mosque)
                     } label: {
                         Text("Masjid & Surau")
+                    }
+                    .buttonStyle(.bordered)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    NavigationLink {
+                        NearbyPlacesView(locationManager: locationManager, initialCategory: .petrol)
+                    } label: {
+                        Text("Stesen Minyak")
                     }
                     .buttonStyle(.bordered)
                     .frame(maxWidth: .infinity, alignment: .leading)
