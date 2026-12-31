@@ -11,9 +11,13 @@ enum PlaceCategory: String, CaseIterable, Identifiable {
 
     var queries: [String] {
         switch self {
-        case .mosque: return ["masjid", "surau"]
+        case .mosque: return ["surau", "masjid", "musolla"]
         case .petrol: return ["stesen minyak", "petrol station"]
         }
+    }
+
+    var usesPlaceOfWorshipFilter: Bool {
+        self == .mosque
     }
 }
 
@@ -176,46 +180,59 @@ struct NearbyPlacesView: View {
         searchMessage = nil
         defer { isLoading = false }
 
-        var merged: [NearbyPlace] = []
+        var candidates: [NearbyPlaceCandidate] = []
         for query in selectedCategory.queries {
-            let results = await search(query: query, near: userLocation)
-            merged.append(contentsOf: results)
+            candidates += await search(query: query, near: userLocation, filter: nil)
         }
 
-        var seen: Set<String> = []
-        var unique: [NearbyPlace] = []
-        for item in merged.sorted(by: { $0.distanceMeters < $1.distanceMeters }) {
-            let key = "\(item.name.lowercased())|\(Int(item.coordinate.latitude * 10000))|\(Int(item.coordinate.longitude * 10000))"
-            if seen.contains(key) { continue }
-            seen.insert(key)
-            unique.append(item)
+        if selectedCategory.usesPlaceOfWorshipFilter {
+            let poiFilter = MKPointOfInterestFilter(including: [.placeOfWorship])
+            for query in selectedCategory.queries {
+                candidates += await search(query: query, near: userLocation, filter: poiFilter)
+            }
         }
 
-        places = Array(unique.prefix(20))
+        let filtered = NearbyPlaceFilter.filteredPlaces(
+            candidates: candidates,
+            userLatitude: userLocation.coordinate.latitude,
+            userLongitude: userLocation.coordinate.longitude,
+            maximumDistanceMeters: 20_000
+        )
+
+        places = filtered.map { result in
+            NearbyPlace(
+                name: result.name,
+                address: result.address,
+                coordinate: CLLocationCoordinate2D(latitude: result.latitude, longitude: result.longitude),
+                distanceMeters: result.distanceMeters
+            )
+        }
+
         if places.isEmpty {
             searchMessage = "Tiada \(selectedCategory.rawValue.lowercased()) ditemui berdekatan."
         }
     }
 
-    private func search(query: String, near location: CLLocation) async -> [NearbyPlace] {
+    private func search(query: String, near location: CLLocation, filter: MKPointOfInterestFilter?) async -> [NearbyPlaceCandidate] {
         let request = MKLocalSearch.Request()
         request.naturalLanguageQuery = query
         request.resultTypes = .pointOfInterest
-        request.region = MKCoordinateRegion(center: location.coordinate, latitudinalMeters: 10000, longitudinalMeters: 10000)
+        request.region = MKCoordinateRegion(center: location.coordinate, latitudinalMeters: 20_000, longitudinalMeters: 20_000)
+        if let filter {
+            request.pointOfInterestFilter = filter
+        }
 
         let search = MKLocalSearch(request: request)
         do {
             let response = try await search.start()
             return response.mapItems.compactMap { item in
                 let coordinate = item.placemark.coordinate
-                let itemLocation = CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude)
-                let distance = location.distance(from: itemLocation)
                 let address = shortAddress(from: item.placemark)
-                return NearbyPlace(
+                return NearbyPlaceCandidate(
                     name: item.name ?? query.capitalized,
                     address: address,
-                    coordinate: coordinate,
-                    distanceMeters: distance
+                    latitude: coordinate.latitude,
+                    longitude: coordinate.longitude
                 )
             }
         } catch {
