@@ -15,6 +15,7 @@
 		A10000010000000000000007 /* JakimZone.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000010000000000000008 /* JakimZone.swift */; };
 		A10000010000000000000008 /* JakimTimetable.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000010000000000000009 /* JakimTimetable.swift */; };
 		A10000010000000000000009 /* NotificationManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000010000000000000010 /* NotificationManager.swift */; };
+		A10000010000000000000010 /* NearbyMosqueView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000010000000000000011 /* NearbyMosqueView.swift */; };
 		A10000010000000000000005 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A20000010000000000000006 /* Assets.xcassets */; };
 /* End PBXBuildFile section */
 
@@ -27,6 +28,7 @@
 		A20000010000000000000008 /* JakimZone.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = JakimZone.swift; path = SolatCore/Sources/SolatCore/JakimZone.swift; sourceTree = SOURCE_ROOT; };
 		A20000010000000000000009 /* JakimTimetable.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = JakimTimetable.swift; path = SolatCore/Sources/SolatCore/JakimTimetable.swift; sourceTree = SOURCE_ROOT; };
 		A20000010000000000000010 /* NotificationManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationManager.swift; sourceTree = "<group>"; };
+		A20000010000000000000011 /* NearbyMosqueView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NearbyMosqueView.swift; sourceTree = "<group>"; };
 		A20000010000000000000005 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		A20000010000000000000006 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		A30000010000000000000001 /* Solat.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Solat.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -74,6 +76,7 @@
 			isa = PBXGroup;
 			children = (
 				A20000010000000000000002 /* ContentView.swift */,
+				A20000010000000000000011 /* NearbyMosqueView.swift */,
 			);
 			path = Views;
 			sourceTree = "<group>";
@@ -182,6 +185,7 @@
 				A10000010000000000000003 /* LocationManager.swift in Sources */,
 				A10000010000000000000006 /* JakimPrayerService.swift in Sources */,
 				A10000010000000000000009 /* NotificationManager.swift in Sources */,
+				A10000010000000000000010 /* NearbyMosqueView.swift in Sources */,
 				A10000010000000000000007 /* JakimZone.swift in Sources */,
 				A10000010000000000000008 /* JakimTimetable.swift in Sources */,
 				A10000010000000000000004 /* PrayerTimeCalculator.swift in Sources */,

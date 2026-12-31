@@ -30,6 +30,10 @@
     </array>
     <key>NSLocationWhenInUseUsageDescription</key>
     <string>Solat uses your location to calculate daily prayer times.</string>
+    <key>LSApplicationQueriesSchemes</key>
+    <array>
+        <string>waze</string>
+    </array>
     <key>UIApplicationSupportsIndirectInputEvents</key>
     <true/>
     <key>UILaunchScreen</key>

@@ -102,6 +102,13 @@ struct ContentView: View {
                         errorCard(message: message)
                     }
                     prayerList
+                    NavigationLink {
+                        NearbyMosqueView(locationManager: locationManager)
+                    } label: {
+                        Text("Masjid & Surau")
+                    }
+                    .buttonStyle(.bordered)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     notificationRow
                     countdownCard
                 }
