@@ -5,6 +5,8 @@ import Foundation
 final class LocationManager: NSObject, ObservableObject, CLLocationManagerDelegate {
     @Published var location: CLLocation?
     @Published var placeName: String?
+    @Published var locality: String?
+    @Published var administrativeArea: String?
     @Published var authorizationStatus: CLAuthorizationStatus = .notDetermined
     @Published var errorMessage: String?
 
@@ -46,6 +48,8 @@ final class LocationManager: NSObject, ObservableObject, CLLocationManagerDelega
         self.location = location
         geocoder.reverseGeocodeLocation(location) { placemarks, _ in
             if let placemark = placemarks?.first {
+                self.locality = placemark.locality
+                self.administrativeArea = placemark.administrativeArea
                 let parts = [placemark.locality, placemark.administrativeArea].compactMap { $0 }
                 self.placeName = parts.isEmpty ? "Unknown location" : parts.joined(separator: ", ")
             } else {

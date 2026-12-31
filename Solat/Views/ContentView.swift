@@ -6,8 +6,11 @@ struct ContentView: View {
     @StateObject private var locationManager = LocationManager()
     @State private var now = Date()
     @State private var useDefaultLocation = false
+    @State private var schedule: PrayerScheduleResult?
+    @State private var isLoadingSchedule = false
 
     private let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
+    private let service = JakimPrayerService()
     private let calculator = PrayerTimeCalculator(method: .jakim)
 
     private let defaultLatitude = 3.1390
@@ -24,14 +27,26 @@ struct ContentView: View {
     }
 
     private var timeZone: TimeZone {
+        TimeZone(identifier: "Asia/Kuala_Lumpur") ?? .current
+    }
+
+    private var activeZone: JakimZone {
         if useDefaultLocation {
-            return TimeZone(identifier: "Asia/Kuala_Lumpur") ?? .current
+            return JakimZoneResolver.defaultZone
         }
-        return .current
+        return service.resolveZone(
+            state: locationManager.administrativeArea,
+            locality: locationManager.locality,
+            latitude: locationManager.location?.coordinate.latitude,
+            longitude: locationManager.location?.coordinate.longitude
+        )
     }
 
     private var times: PrayerTimes {
-        calculator.calculate(date: now, latitude: latitude, longitude: longitude, timeZone: timeZone)
+        if let schedule {
+            return schedule.times
+        }
+        return calculator.calculate(date: now, latitude: latitude, longitude: longitude, timeZone: timeZone)
     }
 
     private var next: (PrayerName, Date) {
@@ -43,6 +58,13 @@ struct ContentView: View {
             return "Kuala Lumpur (default)"
         }
         return locationManager.placeName ?? "Finding your location..."
+    }
+
+    private var sourceText: String {
+        if let schedule {
+            return schedule.source
+        }
+        return isLoadingSchedule ? "Memuat jadual JAKIM..." : "Anggaran (kiraan)"
     }
 
     private var prayerRows: [PrayerRow] {
@@ -73,9 +95,19 @@ struct ContentView: View {
                 if !useDefaultLocation {
                     locationManager.request()
                 }
+                Task { await loadSchedule() }
             }
             .onReceive(timer) { value in
                 now = value
+            }
+            .onChange(of: locationManager.location?.coordinate.latitude) { _, _ in
+                Task { await loadSchedule() }
+            }
+            .onChange(of: locationManager.location?.coordinate.longitude) { _, _ in
+                Task { await loadSchedule() }
+            }
+            .onChange(of: useDefaultLocation) { _, _ in
+                Task { await loadSchedule() }
             }
         }
     }
@@ -86,6 +118,9 @@ struct ContentView: View {
                 .font(.title2.weight(.semibold))
             Text(locationText)
                 .font(.subheadline)
+                .foregroundStyle(.secondary)
+            Text(sourceText)
+                .font(.caption)
                 .foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -98,6 +133,7 @@ struct ContentView: View {
             HStack {
                 Button("Try Again") {
                     locationManager.request()
+                    Task { await loadSchedule() }
                 }
                 Button("Use Kuala Lumpur") {
                     useDefaultLocation = true
@@ -137,6 +173,16 @@ struct ContentView: View {
         .padding()
         .frame(maxWidth: .infinity)
         .background(.quaternary, in: RoundedRectangle(cornerRadius: 12))
+    }
+
+    private func loadSchedule() async {
+        isLoadingSchedule = true
+        let zone = activeZone
+        let result = await service.schedule(for: now, zone: zone, timeZone: timeZone, latitude: latitude, longitude: longitude)
+        await MainActor.run {
+            self.schedule = result
+            self.isLoadingSchedule = false
+        }
     }
 }
 
