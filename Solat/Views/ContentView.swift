@@ -115,6 +115,7 @@ struct ContentView: View {
                 Task {
                     await loadSchedule()
                     await prepareNotificationsOnLaunch()
+                    SolatApp.scheduleAppRefresh()
                 }
             }
             .onReceive(timer) { value in
@@ -274,6 +275,7 @@ struct ContentView: View {
             days.append(PrayerNotificationEntry(dateKey: formatter.string(from: dayDate), times: result.times))
         }
         await NotificationManager.shared.scheduleNotifications(days: days, timeZone: tz, enabled: notificationsEnabled)
+        SolatApp.scheduleAppRefresh()
     }
 
     private func prepareNotificationsOnLaunch() async {
